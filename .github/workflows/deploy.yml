@@ -1,0 +1,55 @@
+name: Build and deploy to AKS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: aks-deploy
+  cancel-in-progress: false
+
+env:
+  RESOURCE_GROUP: demo1122
+  CLUSTER_NAME: demo1122aks
+  ACR_NAME: demo1122acr
+  IMAGE: demo1122acr.azurecr.io/weather-app:${{ github.sha }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Sign in to Azure
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign in to the registry
+        run: az acr login --name "$ACR_NAME"
+
+      - name: Build the image
+        run: docker build -t "$IMAGE" ./WeatherApp
+
+      - name: Push the image
+        run: docker push "$IMAGE"
+
+      - name: Connect to AKS
+        uses: azure/aks-set-context@v5
+        with:
+          resource-group: ${{ env.RESOURCE_GROUP }}
+          cluster-name: ${{ env.CLUSTER_NAME }}
+
+      - name: Deploy
+        run: |
+          sed -i "s|image: .*|image: $IMAGE|" k8s/deployment.yaml
+          kubectl apply -f k8s/
+          kubectl rollout status deployment/weather-app --timeout=180s

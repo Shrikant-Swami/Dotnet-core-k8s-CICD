@@ -9,7 +9,7 @@ app.MapOpenApi();
 app.UseSwaggerUI(options =>
     options.SwaggerEndpoint("/openapi/v1.json", "WeatherApp v1"));
 
-app.MapGet("/", () => "Hello from WeatherApp!");
+app.MapGet("/", () => "Hello from WeatherApp V2 !");
 
 app.MapGet("/weather", () =>
 {
